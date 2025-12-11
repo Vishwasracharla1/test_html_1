@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Supplier Analytics — Extended Framework</title>
+<style>
+  :root{
+    --bg:#061423; --panel:#071827; --muted:#9fb0c2; --accent:#06b6d4; --ok:#10b981; --warn:#f59e0b; --bad:#ef4444;
+    font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#04101b,#071a2a);color:#e6f7fb}
+  .app{max-width:1200px;margin:20px auto;padding:18px;border-radius:10px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  h1{margin:0;font-size:18px}
+  .grid{display:grid;grid-template-columns:360px 1fr;gap:14px;margin-top:14px}
+  .panel{background:var(--panel);padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+  label{font-size:13px;color:var(--muted)}
+  .small{font-size:12px;color:var(--muted)}
+  input[type="range"]{width:100%}
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13px}
+  th,td{padding:8px;border-bottom:1px solid rgba(255,255,255,0.03);text-align:left}
+  th{color:var(--muted);font-weight:600}
+  .barwrap{background:rgba(255,255,255,0.03);height:12px;border-radius:8px;overflow:hidden}
+  .bar{height:100%;border-radius:8px;background:linear-gradient(90deg,var(--accent),#7dd3fc)}
+  .btn{padding:8px 10px;border-radius:8px;border:none;background:linear-gradient(180deg,#0ea5a2,#028484);cursor:pointer}
+  .btndanger{background:linear-gradient(180deg,#ef4444,#b91c1c)}
+  .console{height:200px;overflow:auto;background:#02171f;border-radius:8px;padding:10px;font-family:monospace;font-size:12px;color:#bfefff;border:1px solid rgba(255,255,255,0.03)}
+  .group{margin-bottom:12px}
+  .inline-input{width:100%;background:transparent;border:1px dashed rgba(255,255,255,0.04);padding:6px;border-radius:6px;color:#fff}
+  .metricRow{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .chip{padding:6px 8px;border-radius:8px;background:rgba(255,255,255,0.02);font-size:12px}
+  @media (max-width:980px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Supplier Analytics — Extended Evaluation Framework</h1>
+      <div class="small">Anonymized vendors (A, B, C). 20+ criteria aggregated into 5 category scores. Click rows for breakdown logs.</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button id="exportLog" class="btn">Export Console</button>
+      <button id="recompute" class="btn">Recompute</button>
+      <button id="resetBtn" class="btndanger">Reset Demo Values</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Controls & weights -->
+    <aside class="panel">
+      <div class="group">
+        <label class="small">Category Weights (affect overall score)</label>
+        <div style="margin-top:8px">
+          <label class="small">Price & Financial Risk <span id="w_price_val" class="chip">20%</span></label>
+          <input id="w_price" type="range" min="0" max="50" value="20"/>
+        </div>
+        <div style="margin-top:8px">
+          <label class="small">Technical & Architecture <span id="w_tech_val" class="chip">25%</span></label>
+          <input id="w_tech" type="range" min="0" max="50" value="25"/>
+        </div>
+        <div style="margin-top:8px">
+          <label class="small">Delivery & Resources <span id="w_delivery_val" class="chip">20%</span></label>
+          <input id="w_delivery" type="range" min="0" max="50" value="20"/>
+        </div>
+        <div style="margin-top:8px">
+          <label class="small">Quality & Compliance <span id="w_quality_val" class="chip">20%</span></label>
+          <input id="w_quality" type="range" min="0" max="50" value="20"/>
+        </div>
+        <div style="margin-top:8px">
+          <label class="small">Value & Innovation <span id="w_value_val" class="chip">15%</span></label>
+          <input id="w_value" type="range" min="0" max="50" value="15"/>
+        </div>
+        <div style="margin-top:10px">
+          <button id="applyWeights" class="btn">Apply Weights</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="small">Quick Filters</label>
+        <div style="margin-top:8px">
+          <label class="small"><input id="filterTop2" type="checkbox"> Show top-2 only</label><br/>
+          <label class="small"><input id="filterLowExposure" type="checkbox"> Exposure score &lt;= 35</label>
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="small">Edit sample vendor numbers (quick test)</label>
+        <div style="margin-top:8px">
+          <label class="small">Select vendor</label>
+          <select id="vendorEdit" class="inline-input"></select>
+        </div>
+        <div style="margin-top:8px">
+          <label class="small">Total Cost (AED)</label>
+          <input id="edit_cost" class="inline-input"/>
+        </div>
+        <div style="margin-top:8px">
+          <label class="small">Implementation months</label>
+          <input id="edit_months" class="inline-input"/>
+        </div>
+        <div style="margin-top:8px">
+          <label class="small">Front-loaded %</label>
+          <input id="edit_front" class="inline-input"/>
+        </div>
+        <div style="margin-top:8px">
+          <button id="applyEdit" class="btn">Apply Edit</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <label class="small">Console (activity log)</label>
+        <div id="console" class="console"></div>
+      </div>
+    </aside>
+
+    <!-- Main analytics area -->
+    <main>
+      <div class="panel" style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Overall ranking (based on current weights)</div>
+            <div id="rankSummary" style="margin-top:6px"></div>
+          </div>
+          <div>
+            <div class="small">Snapshot</div>
+            <div id="snapshot" style="display:flex;gap:8px;margin-top:6px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Multiple analytic tables -->
+      <div class="panel" style="margin-bottom:12px">
+        <h3 style="margin:0">Price Structure & Financial Risk</h3>
+        <div class="small">Total cost, payment milestone analysis, day-rate transparency.</div>
+        <table id="priceTable"><thead><tr><th>Vendor</th><th>Total Cost</th><th>Implementation (mo)</th><th>Front-loaded%</th><th>Payment Scheme</th><th>Cost Transparency</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div class="panel" style="margin-bottom:12px">
+        <h3 style="margin:0">Technical Scope & Architecture</h3>
+        <div class="small">Module coverage, customization risk (WRICEF), hardware sizing & architecture maturity.</div>
+        <table id="techTable"><thead><tr><th>Vendor</th><th>Modules</th><th>Cust. Mandays</th><th>WRICEF</th><th>HW Sizing</th><th>Migration Ready</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div class="panel" style="margin-bottom:12px">
+        <h3 style="margin:0">Delivery Timeline & Resource Risk</h3>
+        <div class="small">Timeline aggressiveness, resource model, methodology robustness.</div>
+        <table id="deliveryTable"><thead><tr><th>Vendor</th><th>Timeline (mo)</th><th>Hypercare (mo)</th><th>Onsite/Offshore</th><th>Methodology</th><th>Mobilization</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div class="panel" style="margin-bottom:12px">
+        <h3 style="margin:0">Quality & Compliance Maturity</h3>
+        <div class="small">Certs, SLA & support model, risk management sophistication.</div>
+        <table id="qualityTable"><thead><tr><th>Vendor</th><th>Certifications</th><th>Hypercare & SLA</th><th>Risk Maturity</th><th>Audit/Code Sec</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div class="panel" style="margin-bottom:12px">
+        <h3 style="margin:0">Value, Localization & Innovation</h3>
+        <div class="small">Scalability, localization/Arabic support, innovation index.</div>
+        <table id="valueTable"><thead><tr><th>Vendor</th><th>Scalability</th><th>Localization</th><th>Innovation</th><th>Operational Support</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0">Comparative Maturity Index — Scores</h3>
+        <div class="small">Per-criterion numeric scores (0-100) are combined into categories and weighted overall.</div>
+        <table id="scoreTable"><thead><tr><th>Vendor</th><th>Price</th><th>Technical</th><th>Delivery</th><th>Quality</th><th>Value</th><th>Overall</th></tr></thead><tbody></tbody></table>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script>
+/* ------------------------------
+   Demo vendor dataset (anonymized)
+   Matches your suggested scenarios.
+   Vendor A: AED 3.47M, 7 months + 6 support  (aggressive)
+   Vendor B: AED 1.36M, 12 months + 6 support
+   Vendor C: Phased costs across two phases totaling 18 months
+   ------------------------------ */
+let vendors = [
+  {
+    id:'A', name:'Vendor A',
+    // Price structure
+    totalCost: 3470000,
+    paymentScheme: '10% down, 30/30/20/10', // example
+    frontLoadedPct: 10,
+    // cost transparency
+    totalMandays: 2270,
+    dayRates: {onsiteUSD:700, offshoreUSD:450},
+    changeRequestDayRate: {onsite:700,offshore:450},
+    // Technical
+    modules: ['FICO','MM','SD','PM','PS','WM','BI','ThirdPartyIntegrations'],
+    customizationMandays: 200,
+    wricef: {workflows:5,reports:15,enhancements:10},
+    hwSizing: {prodRAM:'256GB', prodvCPU:32, devRAM:'198GB'},
+    migrationReadiness: 80,
+    integrationReadiness: 85,
+    architecture:'On-Prem/Hybrid',
+    // Delivery
+    implementationMonths:7, hypercareMonths:6,
+    onsitePct:40, offshorePct:60,
+    mobilizationWeeks:4,
+    methodology:'SAP Activate (standard)',
+    // Quality & compliance
+    certifications: ['SAP Gold Partner','PCE','4 Recognized Expertise'],
+    sla: '6mo hypercare + optional 1yr SLA',
+    riskMaturity: 85,
+    codeSecurity: true,
+    // Value & innovation
+    scalability: 'DR site + 1yr operational support',
+    localization: {arabic:true, uaeLocalization:true},
+    innovationIndex: 85,
+    // notes
+    notes:'Aggressive 7-month timeline; strong technical specs; high mandays and explicit day rates.'
+  },
+  {
+    id:'B', name:'Vendor B',
+    totalCost: 1360000,
+    paymentScheme: '10 milestones incl 10% warranty hold',
+    frontLoadedPct: 5,
+    totalMandays: 1200,
+    dayRates:{onsiteUSD:600,offshoreUSD:350},
+    changeRequestDayRate:{onsite:600,offshore:350},
+    modules:['FICO','MM','SD','PM','PS','Analytics-embedded'],
+    customizationMandays: 350,
+    wricef:{workflows:5,reports:15,fiori:10},
+    hwSizing:{prodRAM:'198GB', prodvCPU:24, devRAM:'128GB'},
+    migrationReadiness:70,
+    integrationReadiness:72,
+    architecture:'Cloud (region) / On-Prem options',
+    implementationMonths:12, hypercareMonths:6,
+    onsitePct:60, offshorePct:40,
+    mobilizationWeeks:6,
+    methodology:'S-Imple proprietary (iterative playback)',
+    certifications:['SAP Gold Partner','ISO 27001:2013','CMMI Level 5'],
+    sla:'6mo support, monthly performance reports',
+    riskMaturity:90,
+    codeSecurity:true,
+    scalability:'Resilient, future growth support',
+    localization:{arabic:true, uaeLocalization:true, bilingual:true},
+    innovationIndex:88,
+    notes:'Low cost, strong methodology claims, high customization mandays (350).'
+  },
+  {
+    id:'C', name:'Vendor C',
+    // phased pricing: phase1 + phase2
+    totalCost: 2100000,
+    paymentScheme: 'Phase-based billing, 15% at prepare phase sign-off',
+    frontLoadedPct: 15,
+    totalMandays: 900,
+    dayRates:{onsiteUSD:500,offshoreUSD:300},
+    changeRequestDayRate:{onsite:500,offshore:300},
+    modules:['FICO','MM','SD','PM','PS','HANA-CDS','SolMan7.2'],
+    customizationMandays: 130,
+    wricef:{reports:100,enhancements:20,conversions:40,interfaces:10},
+    hwSizing:{prodRAM:'minimal', prodvCPU:12},
+    migrationReadiness:65,
+    integrationReadiness:68,
+    architecture:'Functional focus, minimal infra details',
+    implementationMonths:18, hypercareMonths:6,
+    onsitePct:30, offshorePct:70,
+    mobilizationWeeks:8,
+    methodology:'SAP Activate with detailed phase definitions',
+    certifications:['SAP Partner Edge'],
+    sla:'6mo hypercare + 1yr SLA standard',
+    riskMaturity:70,
+    codeSecurity:true,
+    scalability:'Cost-focused, efficient operations',
+    localization:{arabic:false, uaeLocalization:false},
+    innovationIndex:65,
+    notes:'Phased long-duration delivery, detailed WRICEF list but limited infra sizing.'
+  }
+];
+
+/* ------------------------------
+   UI wiring & helper funcs
+   ------------------------------ */
+const consoleEl = document.getElementById('console');
+function log(...parts){
+  const t = new Date().toLocaleTimeString();
+  const line = `[${t}] ${parts.join(' ')}`;
+  const d = document.createElement('div'); d.textContent=line; consoleEl.prepend(d);
+}
+function formatAED(n){ return 'AED ' + n.toLocaleString(); }
+function pct(n){ return Math.round(n*100)/100 + '%'; }
+
+/* populate vendorEdit select */
+const vendorEdit = document.getElementById('vendorEdit');
+function refreshVendorSelects(){
+  vendorEdit.innerHTML='';
+  vendors.forEach(v=>{ const opt=document.createElement('option'); opt.value=v.id; opt.textContent=v.name; vendorEdit.appendChild(opt); });
+}
+refreshVendorSelects();
+
+/* weight labels */
+const w_price = document.getElementById('w_price'), w_tech = document.getElementById('w_tech'), w_delivery = document.getElementById('w_delivery'),
+      w_quality = document.getElementById('w_quality'), w_value = document.getElementById('w_value');
+const w_price_val = document.getElementById('w_price_val'), w_tech_val = document.getElementById('w_tech_val'), w_delivery_val = document.getElementById('w_delivery_val'),
+      w_quality_val = document.getElementById('w_quality_val'), w_value_val = document.getElementById('w_value_val');
+function updateWeightLabels(){
+  w_price_val.textContent = w_price.value + '%';
+  w_tech_val.textContent = w_tech.value + '%';
+  w_delivery_val.textContent = w_delivery.value + '%';
+  w_quality_val.textContent = w_quality.value + '%';
+  w_value_val.textContent = w_value.value + '%';
+}
+document.querySelectorAll('input[type="range"]').forEach(r=> r.addEventListener('input', updateWeightLabels));
+updateWeightLabels();
+
+/* quick-edit apply */
+document.getElementById('applyEdit').addEventListener('click', ()=>{
+  const id = vendorEdit.value;
+  const v = vendors.find(x=>x.id===id);
+  if(!v){ log('No vendor selected'); return; }
+  const cost = Number(document.getElementById('edit_cost').value) || v.totalCost;
+  const months = Number(document.getElementById('edit_months').value) || v.implementationMonths;
+  const front = Number(document.getElementById('edit_front').value) || v.frontLoadedPct;
+  v.totalCost = cost; v.implementationMonths = months; v.frontLoadedPct = front;
+  log(`Applied quick edits to ${v.name}: cost=${formatAED(cost)}, months=${months}, front=${front}%`);
+  computeAndRenderAll();
+});
+
+/* reset demo */
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  // reset vendors to initial values by reloading the page for simplicity
+  location.reload();
+});
+
+/* export console */
+document.getElementById('exportLog').addEventListener('click', ()=>{
+  const lines = Array.from(consoleEl.children).map(n=>n.textContent).reverse().join('\n');
+  const blob = new Blob([lines], {type:'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download = 'supplier-analytics-log.txt'; a.click(); URL.revokeObjectURL(url);
+});
+
+/* recompute button */
+document.getElementById('recompute').addEventListener('click', ()=> computeAndRenderAll());
+document.getElementById('applyWeights').addEventListener('click', ()=> { computeAndRenderAll(); log('Applied new category weights'); });
+
+/* filters */
+document.getElementById('filterTop2').addEventListener('change', ()=> computeAndRenderAll());
+document.getElementById('filterLowExposure').addEventListener('change', ()=> computeAndRenderAll());
+
+/* ------------------------------
+   Detailed scoring functions
+   Each returns 0..100 numeric score for the criterion or grouped category.
+   ------------------------------ */
+
+/* Price & Financial Risk:
+   - totalCost normalized (lower better)
+   - paymentRisk from frontLoaded and warranty/hold presence
+   - cost transparency score from mandays and explicit day rates
+*/
+function score_totalCost(v){
+  const costs = vendors.map(x=>x.totalCost);
+  const min = Math.min(...costs), max = Math.max(...costs);
+  if(max===min) return 50;
+  const inv = (max - v.totalCost)/(max-min)*100; // higher is better
+  return Math.round(inv*100)/100;
+}
+function score_paymentRisk(v){
+  // frontLoaded higher -> worse; warranty hold reduces risk => detect '10% warranty' text in scheme
+  const front = v.frontLoadedPct || 0;
+  const base = Math.max(0, 100 - front*1.8);
+  const warrantyReduction = v.paymentScheme && v.paymentScheme.toLowerCase().includes('warranty') ? 8 : 0;
+  return Math.round(Math.min(100, base + warrantyReduction)*100)/100;
+}
+function score_costTransparency(v){
+  // more explicit mandays and dayRates => higher transparency
+  const hasDayRates = v.dayRates && v.dayRates.onsiteUSD;
+  const mandaysScore = Math.min(100, (v.totalMandays/2500)*100);
+  const rateScore = hasDayRates ? 100 : 40;
+  const combined = mandaysScore*0.6 + rateScore*0.4;
+  return Math.round(combined*100)/100;
+}
+
+/* Technical & Architecture:
+   - module coverage breadth (count / expected list)
+   - customization risk: more mandays -> higher risk (we invert)
+   - WRICEF complexity: normalized
+   - architecture maturity: hardware sizing presence, detailed sizing and HANA specifics
+   - migration & integration readiness scores kept from vendor data
+*/
+const expectedModules = ['FICO','MM','SD','PM','PS','WM','BI','HANA-CDS','SolMan7.2','ThirdPartyIntegrations'];
+function score_moduleCoverage(v){
+  const covered = expectedModules.filter(m=> v.modules.includes(m)).length;
+  return Math.round((covered/expectedModules.length)*10000)/100;
+}
+function score_customizationRisk(v){
+  // lower customizationMandays -> better (we invert)
+  const max = 400; const val = Math.min(v.customizationMandays, max);
+  const inv = (max - val)/max*100;
+  return Math.round(inv*100)/100;
+}
+function score_wricefComplexity(v){
+  // use totals of reported WRICEF items to create complexity score (lower better)
+  const items = (v.wricef.workflows||0)+(v.wricef.reports||0)+(v.wricef.enhancements||0)+(v.wricef.conversions||0||0)+(v.wricef.interfaces||0||0);
+  // transform: fewer items -> higher score
+  const maxItems = 200; const inv = Math.max(0, (maxItems - items)/maxItems*100);
+  return Math.round(inv*100)/100;
+}
+function score_architectureMaturity(v){
+  // presence of concrete sizing raises score
+  const sizing = v.hwSizing && v.hwSizing.prodRAM && v.hwSizing.prodvCPU && v.hwSizing.devRAM;
+  if(sizing) return 90;
+  if(v.hwSizing && v.hwSizing.prodRAM) return 70;
+  return 40;
+}
+
+/* Delivery & Resources:
+   - timelineFeasibility: ideal window heuristic (e.g., 10-14 months is medium; <9 months is aggressive)
+   - team structure: onsite% matters
+   - mobilization weeks shorter is better
+   - methodology robustness mapping
+*/
+function score_timelineFeasibility(v){
+  const months = v.implementationMonths || 12;
+  // ideal is 10-14 months -> highest score; too short (<8) penalized; too long (>20) penalized
+  if(months >=10 && months <=14) return 95;
+  if(months >=8 && months <10) return 75;
+  if(months >14 && months <=20) return 70;
+  if(months <8) return 45; // aggressive
+  return 50;
+}
+function score_teamModel(v){
+  // onsite% weighted positively for gov; but balanced onsite/offshore often preferable
+  const onsite = v.onsitePct || 50;
+  const score = Math.max(0, Math.min(100, onsite + 10)); // small boost to onsite
+  return Math.round(score*100)/100;
+}
+function score_methodology(v){
+  // map method names to maturity
+  const m = (v.methodology||'').toLowerCase();
+  if(m.includes('sap activate')) return 90;
+  if(m.includes('s-imple') || m.includes('proprietary')) return 85;
+  return 70;
+}
+
+/* Quality & Compliance:
+   - certifications (count & importance)
+   - SLA & support model
+   - risk maturity & code security/audit trail
+*/
+function score_certifications(v){
+  const important = ['SAP Gold Partner','ISO 27001:2013','CMMI'];
+  const base = v.certifications ? v.certifications.length*8 : 0;
+  const bonus = important.reduce((b,imp)=> b + (v.certifications && v.certifications.find(c=>c.includes(imp)) ? 12 : 0), 0);
+  return Math.round(Math.min(100, base + bonus)*100)/100;
+}
+function score_supportModel(v){
+  // richer support (SLA + 1yr etc) scores higher
+  if(v.sla && v.sla.toLowerCase().includes('1yr')) return 95;
+  if(v.sla && v.sla.toLowerCase().includes('monthly')) return 85;
+  return 70;
+}
+function score_riskManagement(v){
+  return v.riskMaturity || 60;
+}
+
+/* Value & Innovation:
+   - scalability presence, localization support, innovationIndex
+*/
+function score_scalability(v){
+  return v.scalability && v.scalability.length > 10 ? 88 : 60;
+}
+function score_localization(v){
+  return (v.localization && v.localization.arabic) ? 95 : 40;
+}
+function score_innovation(v){
+  return v.innovationIndex || 50;
+}
+
+/* Overall category aggregation */
+function computeCategoryScores(v){
+  const price = (score_totalCost(v)*0.5 + score_paymentRisk(v)*0.3 + score_costTransparency(v)*0.2);
+  const technical = (score_moduleCoverage(v)*0.25 + score_customizationRisk(v)*0.25 + score_wricefComplexity(v)*0.15 + score_architectureMaturity(v)*0.2 + v.migrationReadiness*0.15);
+  const delivery = (score_timelineFeasibility(v)*0.4 + score_teamModel(v)*0.3 + score_methodology(v)*0.3);
+  const quality = (score_certifications(v)*0.35 + score_supportModel(v)*0.3 + score_riskManagement(v)*0.35);
+  const value = (score_scalability(v)*0.35 + score_localization(v)*0.25 + score_innovation(v)*0.4);
+  return {
+    price: Math.round(price*100)/100,
+    technical: Math.round(technical*100)/100,
+    delivery: Math.round(delivery*100)/100,
+    quality: Math.round(quality*100)/100,
+    value: Math.round(value*100)/100
+  };
+}
+
+/* compute overall with category weights */
+function computeOverall(v){
+  const w = {
+    price: Number(w_price.value),
+    technical: Number(w_tech.value),
+    delivery: Number(w_delivery.value),
+    quality: Number(w_quality.value),
+    value: Number(w_value.value)
+  };
+  const sum = Object.values(w).reduce((a,b)=>a+b,0) || 1;
+  const cat = computeCategoryScores(v);
+  const overall = (cat.price*w.price + cat.technical*w.technical + cat.delivery*w.delivery + cat.quality*w.quality + cat.value*w.value)/sum;
+  return {overall: Math.round(overall*100)/100, categories: cat, weights:w};
+}
+
+/* ------------------------------
+   Renderers for each table/panel
+   ------------------------------ */
+function renderPriceTable(list){
+  const tbody = document.querySelector('#priceTable tbody'); tbody.innerHTML='';
+  list.forEach(v=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${v.name}</td><td>${formatAED(v.totalCost)}</td>
+      <td>${v.implementationMonths} mo</td><td>${v.frontLoadedPct}%</td>
+      <td>${v.paymentScheme}</td>
+      <td>${v.totalMandays ? v.totalMandays + ' mandays, dayRates onsite ' + (v.dayRates?v.dayRates.onsiteUSD:'-')+' USD' : 'N/A'}</td>`;
+    tr.addEventListener('click', ()=> {
+      const sc = {cost: score_totalCost(v), payment: score_paymentRisk(v), transparency: score_costTransparency(v)};
+      log(`${v.name} price breakdown => totalCostScore=${sc.cost}, paymentRiskScore=${sc.payment}, transparency=${sc.transparency}`);
+      log(`Day rates: ${v.dayRates? JSON.stringify(v.dayRates): 'None'}, Mandays: ${v.totalMandays}`);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+function renderTechTable(list){
+  const tbody = document.querySelector('#techTable tbody'); tbody.innerHTML='';
+  list.forEach(v=>{
+    const modules = v.modules.join(', ');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${v.name}</td><td>${modules}</td><td>${v.customizationMandays} mdays</td><td>${JSON.stringify(v.wricef)}</td><td>${v.hwSizing && v.hwSizing.prodRAM ? (v.hwSizing.prodRAM + ', ' + (v.hwSizing.prodvCPU||'')+' vCPU') : 'Minimal'}</td><td>${v.migrationReadiness}</td>`;
+    tr.addEventListener('click', ()=>{
+      const cat = computeCategoryScores(v);
+      log(`${v.name} technical breakdown => modules=${score_moduleCoverage(v)}, customizationRisk=${score_customizationRisk(v)}, wricef=${score_wricefComplexity(v)}, archMaturity=${score_architectureMaturity(v)}, migration=${v.migrationReadiness}`);
+      log(`HW sizing: ${JSON.stringify(v.hwSizing)}`);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+function renderDeliveryTable(list){
+  const tbody = document.querySelector('#deliveryTable tbody'); tbody.innerHTML='';
+  list.forEach(v=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${v.name}</td><td>${v.implementationMonths}</td><td>${v.hypercareMonths}</td><td>${v.onsitePct}% / ${v.offshorePct}%</td><td>${v.methodology}</td><td>${v.mobilizationWeeks} wk</td>`;
+    tr.addEventListener('click', ()=>{
+      log(`${v.name} delivery => timelineScore:${score_timelineFeasibility(v)}, teamModel:${score_teamModel(v)}, methodology:${score_methodology(v)}`);
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+function renderQualityTable(list){
+  const tbody = document.querySelector('#qualityTable tbody'); tbody.innerHTML='';
+  list.forEach(v=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${v.name}</td><td>${(v.certifications||[]).join(', ')}</td><td>${v.sla}</td><td>${v.riskMaturity}</td><td>${v.codeSecurity ? 'Yes' : 'No'}</td>`;
+    tr.addEventListener('click', ()=>{ log(`${v.name} quality => certsScore:${score_certifications(v)}, support:${score_supportModel(v)}, riskMgmt:${score_riskManagement(v)}`);});
+    tbody.appendChild(tr);
+  });
+}
+
+function renderValueTable(list){
+  const tbody = document.querySelector('#valueTable tbody'); tbody.innerHTML='';
+  list.forEach(v=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${v.name}</td><td>${v.scalability}</td><td>${v.localization && v.localization.arabic ? 'Arabic + UAE' : 'No Arabic'}</td><td>${v.innovationIndex}</td><td>${v.sla}</td>`;
+    tr.addEventListener('click', ()=>{ log(`${v.name} value => scalability:${score_scalability(v)}, localization:${score_localization(v)}, innovation:${score_innovation(v)}`);});
+    tbody.appendChild(tr);
+  });
+}
+
+function renderScoreTable(list){
+  const tbody = document.querySelector('#scoreTable tbody'); tbody.innerHTML='';
+  list.forEach(v=>{
+    const r = computeOverall(v);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${v.name}</td><td>${r.categories.price}</td><td>${r.categories.technical}</td><td>${r.categories.delivery}</td><td>${r.categories.quality}</td><td>${r.categories.value}</td><td style="text-align:right">${r.overall}</td>`;
+    tr.addEventListener('click', ()=> { log(`${v.name} overall=${r.overall}, categories=${JSON.stringify(r.categories)}, weights=${JSON.stringify(r.weights)}`); });
+    tbody.appendChild(tr);
+  });
+}
+
+/* main compute & render */
+function computeAndRenderAll(){
+  // apply filters
+  let list = vendors.slice();
+  if(document.getElementById('filterLowExposure').checked){
+    list = list.filter(v=> v.exposureScore === undefined || v.exposureScore <= 35 || (v.exposureScore && v.exposureScore <= 35));
+  }
+  // compute maturity and sort by overall
+  const scored = list.map(v=> ({v, overall: computeOverall(v).overall}));
+  scored.sort((a,b)=> b.overall - a.overall);
+  // top N filter
+  if(document.getElementById('filterTop2').checked) scored.splice(2);
+  const ordered = scored.map(x=>x.v);
+
+  // render each table with ordered list
+  renderPriceTable(ordered); renderTechTable(ordered); renderDeliveryTable(ordered); renderQualityTable(ordered); renderValueTable(ordered); renderScoreTable(ordered);
+
+  // update ranking summary & snapshot
+  const ranks = ordered.map(v=> ({name:v.name,score:computeOverall(v).overall}));
+  const rankSummary = document.getElementById('rankSummary'); rankSummary.innerHTML = ranks.map((r,i)=> `<div class="chip">${i+1}. ${r.name} — ${r.score}</div>`).join(' ');
+  const snap = document.getElementById('snapshot'); snap.innerHTML='';
+  if(ranks[0]){ const top = ranks[0]; const el = document.createElement('div'); el.className='chip'; el.textContent = `Top: ${top.name} (${top.score})`; snap.appendChild(el); }
+  log('Recomputed all analytics and refreshed tables.');
+}
+
+/* Populate edit boxes with selected vendor values */
+vendorEdit.addEventListener('change', ()=>{
+  const v = vendors.find(x=>x.id===vendorEdit.value);
+  if(!v) return;
+  document.getElementById('edit_cost').value = v.totalCost;
+  document.getElementById('edit_months').value = v.implementationMonths;
+  document.getElementById('edit_front').value = v.frontLoadedPct;
+});
+
+/* initial values in edit inputs */
+vendorEdit.value = vendors[0].id;
+vendorEdit.dispatchEvent(new Event('change'));
+
+/* initial render */
+computeAndRenderAll();
+
+/* log initial description */
+log('Extended supplier analytics demo loaded. Vendors represent your described scenarios.');
+log('Criteria computed: price, payment risk, cost transparency, module coverage, customization, WRICEF, architecture maturity, timeline aggressiveness, team structure, methodology, certifications, support, risk maturity, scalability, localization, innovation.');
+</script>
+</body>
+</html>

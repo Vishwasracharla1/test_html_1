@@ -53,7 +53,7 @@
       <div class="group">
         <label class="small">Category Weights (affect overall score)</label>
         <div style="margin-top:8px">
-          <label class="small">Price & Financial Risk <span id="w_price_val" class="chip">20%</span></label>
+          <label class="small">Price & Financial Risk <span id="w_price_val" class="chip">$1,000,000</span></label>
           <input id="w_price" type="range" min="0" max="50" value="20"/>
         </div>
         <div style="margin-top:8px">
@@ -298,7 +298,9 @@ const w_price = document.getElementById('w_price'), w_tech = document.getElement
 const w_price_val = document.getElementById('w_price_val'), w_tech_val = document.getElementById('w_tech_val'), w_delivery_val = document.getElementById('w_delivery_val'),
       w_quality_val = document.getElementById('w_quality_val'), w_value_val = document.getElementById('w_value_val');
 function updateWeightLabels(){
-  w_price_val.textContent = w_price.value + '%';
+  // Price slider shows dollar amount instead of percentage; each step ~50k to start at $1M for default 20.
+  const priceInDollars = Number(w_price.value) * 50000;
+  w_price_val.textContent = '$' + priceInDollars.toLocaleString();
   w_tech_val.textContent = w_tech.value + '%';
   w_delivery_val.textContent = w_delivery.value + '%';
   w_quality_val.textContent = w_quality.value + '%';
